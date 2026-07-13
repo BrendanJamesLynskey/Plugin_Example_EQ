@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Parametric Equaliser — RBJ Biquads in the Browser</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});"></script>
+<style>
+:root{
+  --bg:#0a0b0f;--bg2:#12141c;--bg3:#1a1d2a;
+  --fg:#d4d6e0;--fg-dim:#8a8d9a;
+  --accent:#5ce89a;      /* Plugin_Example_EQ — green */
+  --accent2:#4a9de8;--accent3:#5ce89a;--accent4:#e85a7a;--accent5:#b06ae8;
+  --border:#2a2d3a;--glow:rgba(92,232,154,.15)
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;font-size:16px}
+body{background:var(--bg);color:var(--fg);font-family:'Palatino Linotype','Book Antiqua',Palatino,'Georgia',serif;line-height:1.75;overflow-x:hidden}
+::selection{background:var(--accent);color:var(--bg)}
+a{color:var(--accent);text-decoration:none;border-bottom:1px solid transparent;transition:border-color .2s}
+a:hover{border-bottom-color:var(--accent)}
+header{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:2rem;position:relative;overflow:hidden}
+header canvas{position:absolute;top:0;left:0;width:100%;height:100%;z-index:0;opacity:.35}
+header .content{position:relative;z-index:1;max-width:820px}
+header h1{font-size:clamp(2rem,5vw,3.5rem);font-weight:300;letter-spacing:.05em;color:var(--accent);text-shadow:0 0 60px var(--glow);margin-bottom:.5em}
+header h1 em{font-style:italic;color:var(--fg);font-weight:400}
+header .subtitle{font-size:1.15rem;color:var(--fg-dim);max-width:640px;margin:0 auto 2em}
+header .people{display:flex;gap:2rem;justify-content:center;flex-wrap:wrap;margin-bottom:2em}
+header .people span{font-size:.95rem;color:var(--fg);padding:.4em 1em;border:1px solid var(--border);border-radius:2px;background:rgba(26,29,42,.7)}
+nav#toc{position:sticky;top:0;z-index:100;background:rgba(10,11,15,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:.6rem 1rem;overflow-x:auto;white-space:nowrap;text-align:center}
+nav#toc a{display:inline-block;font-size:.8rem;color:var(--fg-dim);padding:.3em .8em;margin:0 .1em;letter-spacing:.04em;text-transform:uppercase;font-family:'Lucida Console',Monaco,monospace;transition:color .2s;border-bottom:none}
+nav#toc a:hover,nav#toc a.active{color:var(--accent)}
+section{max-width:900px;margin:0 auto;padding:4rem 1.5rem;border-bottom:1px solid var(--border)}
+section:last-of-type{border-bottom:none}
+h2{font-size:clamp(1.5rem,3vw,2.2rem);font-weight:300;color:var(--accent);margin-bottom:.3em;letter-spacing:.03em}
+h2 .num{font-family:'Lucida Console',Monaco,monospace;font-size:.7em;color:var(--fg-dim);margin-right:.5em}
+h3{font-size:1.2rem;color:var(--accent2);margin:2em 0 .5em;font-weight:400}
+p{margin-bottom:1.2em}
+.lead{font-size:1.08rem;color:var(--fg);margin-bottom:1.5em}
+strong{color:var(--fg);font-weight:600}
+ul,ol{margin:0 0 1.2em 1.4em}
+li{margin-bottom:.5em}
+.viz{margin:2em 0;background:var(--bg2);border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.viz canvas{display:block;width:100%;cursor:crosshair}
+.viz-caption{font-size:.8rem;color:var(--fg-dim);padding:.6em 1em;border-top:1px solid var(--border);font-family:'Lucida Console',Monaco,monospace}
+.controls{display:flex;flex-wrap:wrap;gap:.8rem;padding:.8em 1em;background:var(--bg3);border-top:1px solid var(--border);align-items:center}
+.controls label{font-size:.78rem;color:var(--fg-dim);font-family:'Lucida Console',Monaco,monospace;display:flex;align-items:center;gap:.4em}
+.controls input[type="range"]{width:120px;accent-color:var(--accent)}
+.controls input[type="checkbox"]{accent-color:var(--accent)}
+.controls select{background:var(--bg);color:var(--fg);border:1px solid var(--border);padding:.3em .5em;font-size:.78rem;border-radius:2px;font-family:inherit}
+.controls button,.btn{background:var(--accent);color:var(--bg);border:none;padding:.4em 1em;font-size:.78rem;font-family:'Lucida Console',Monaco,monospace;cursor:pointer;border-radius:2px;letter-spacing:.03em;transition:background .2s}
+.controls button:hover,.btn:hover{filter:brightness(1.1)}
+.controls button.active{background:var(--accent3)}
+.math{display:block;text-align:center;padding:1.4em 1.2em;margin:1.5em 0;background:var(--bg2);border-left:3px solid var(--accent);font-size:1.15rem;color:var(--fg);overflow-x:auto;border-radius:0 4px 4px 0}
+.math .katex{font-size:1.25em}
+.timeline{position:relative;padding:1em 0 1em 2em;margin:2em 0}
+.timeline::before{content:'';position:absolute;left:.6em;top:0;bottom:0;width:2px;background:var(--border)}
+.timeline-item{position:relative;margin-bottom:1.8em;padding-left:1.5em}
+.timeline-item::before{content:'';position:absolute;left:-1.95em;top:.5em;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--bg)}
+.timeline-year{font-family:'Lucida Console',Monaco,monospace;color:var(--accent);font-size:.85rem;margin-bottom:.2em}
+.timeline-text{font-size:.92rem;color:var(--fg-dim)}
+blockquote{border-left:3px solid var(--accent5);padding:.8em 1.2em;margin:1.5em 0;color:var(--fg-dim);font-style:italic;background:rgba(176,106,232,.05)}
+blockquote cite{display:block;font-size:.85rem;color:var(--accent5);margin-top:.5em;font-style:normal}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:1.5em;margin:1.5em 0}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2em;margin:1.5em 0}
+@media(max-width:700px){.grid-2,.grid-3{grid-template-columns:1fr}}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:1.2em 1.4em}
+.card h4{color:var(--accent2);font-weight:500;margin-bottom:.4em;font-size:1rem}
+.card p{font-size:.9rem;color:var(--fg-dim);margin-bottom:0}
+table{width:100%;border-collapse:collapse;margin:1.5em 0;font-size:.9rem}
+th,td{text-align:left;padding:.6em .8em;border-bottom:1px solid var(--border)}
+th{color:var(--accent);font-weight:500;font-family:'Lucida Console',Monaco,monospace;font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+td{color:var(--fg-dim)}
+td strong{color:var(--fg)}
+pre{background:#08090d;border:1px solid var(--border);border-radius:4px;padding:1.2em 1.4em;overflow-x:auto;margin:1.5em 0;font-size:.82rem;line-height:1.6}
+code{font-family:'Lucida Console',Monaco,'Courier New',monospace}
+pre code{color:#c8cbd8}
+p code,li code,td code{background:var(--bg3);color:var(--accent3);padding:.1em .4em;border-radius:2px;font-size:.85em}
+.code-caption{font-size:.78rem;color:var(--fg-dim);font-family:'Lucida Console',Monaco,monospace;margin:-1em 0 1.5em;padding-left:.2em}
+.references{margin-top:2em;padding:1.5em;background:var(--bg2);border:1px solid var(--border);border-radius:4px}
+.references h3{margin-top:0}
+.references ol{padding-left:1.5em}
+.references li{font-size:.85rem;color:var(--fg-dim);margin-bottom:.5em;line-height:1.5}
+.references li em{color:var(--fg)}
+.related-box{margin-top:2em;padding:1.4em 1.6em;background:var(--bg2);border:1px solid var(--accent);border-radius:4px}
+.related-box h3{color:var(--accent);margin-top:0}
+.related-box ul{padding-left:0;list-style:none;margin-left:0}
+.related-box li{font-size:.95rem;color:var(--fg-dim);margin-bottom:.6em;position:relative;padding-left:1em}
+.related-box li::before{content:'→';position:absolute;left:0;color:var(--accent)}
+.related-box li a{font-weight:500;color:var(--fg)}
+.related-box li a:hover{color:var(--accent)}
+footer{text-align:center;padding:3em 1.5em;color:var(--fg-dim);font-size:.85rem;border-top:1px solid var(--border)}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:var(--fg-dim)}
+.expandable{margin:1.5em 0;border:1px solid var(--border);border-radius:4px;overflow:hidden}
+.expandable summary{padding:.8em 1.2em;background:var(--bg3);cursor:pointer;font-size:.9rem;color:var(--accent5);font-family:'Lucida Console',Monaco,monospace;letter-spacing:.03em;list-style:none;display:flex;align-items:center;gap:.5em}
+.expandable summary::before{content:'▶';font-size:.7em;transition:transform .2s}
+details[open] summary::before{transform:rotate(90deg)}
+.expandable summary:hover{color:var(--fg)}
+.expandable .inner{padding:1.2em 1.4em;background:rgba(176,106,232,.04)}
+.note{font-size:.85rem;color:var(--fg-dim);margin:1em 0;padding:.6em 1em;border-left:2px solid var(--accent3);background:rgba(92,232,154,.05)}
+
+/* ---- PLUGIN CHROME (example repos) ---- */
+.plugin{margin:2em 0;background:linear-gradient(180deg,#15171f,#0d0e14);border:1px solid var(--border);border-radius:8px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.plugin-head{display:flex;align-items:center;justify-content:space-between;padding:.7em 1.2em;background:linear-gradient(180deg,#1c1f2b,#12141c);border-bottom:1px solid var(--border)}
+.plugin-head .name{font-family:'Lucida Console',Monaco,monospace;letter-spacing:.15em;text-transform:uppercase;font-size:.85rem;color:var(--accent)}
+.plugin-head .brand{font-size:.7rem;color:var(--fg-dim);letter-spacing:.2em}
+.plugin-body{padding:1.4em}
+.plugin-display{background:#06070a;border:1px solid var(--border);border-radius:4px;overflow:hidden;margin-bottom:1.2em}
+.plugin-display canvas{display:block;width:100%;cursor:crosshair}
+.rack{display:flex;flex-wrap:wrap;gap:1.4em;align-items:flex-start}
+.knob-wrap{display:flex;flex-direction:column;align-items:center;gap:.4em;width:76px}
+.knob{width:60px;height:60px;cursor:ns-resize;touch-action:none}
+.knob-label{font-family:'Lucida Console',Monaco,monospace;font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--fg-dim);text-align:center}
+.knob-val{font-family:'Lucida Console',Monaco,monospace;font-size:.72rem;color:var(--accent)}
+.meter{width:14px;background:#06070a;border:1px solid var(--border);border-radius:2px;position:relative;overflow:hidden}
+.transport{display:flex;gap:.6em;align-items:center;flex-wrap:wrap;padding:.9em 1.2em;background:var(--bg3);border-top:1px solid var(--border)}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:3px;overflow:hidden}
+.seg button{background:var(--bg);color:var(--fg-dim);border:none;border-right:1px solid var(--border);padding:.4em .8em;font-family:'Lucida Console',Monaco,monospace;font-size:.72rem;cursor:pointer}
+.seg button:last-child{border-right:none}
+.seg button.active{background:var(--accent);color:var(--bg)}
+.led{width:8px;height:8px;border-radius:50%;background:var(--border);transition:background .1s}
+.led.on{background:var(--accent3);box-shadow:0 0 8px var(--accent3)}
+.ab-tag{font-family:'Lucida Console',Monaco,monospace;font-size:.7rem;color:var(--fg-dim);padding:.2em .6em;border:1px solid var(--border);border-radius:2px}
+
+/* ---- per-band editor ---- */
+.bands{display:grid;grid-template-columns:repeat(6,1fr);gap:.6em;margin-top:1.2em}
+@media(max-width:820px){.bands{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.bands{grid-template-columns:repeat(2,1fr)}}
+.band{background:var(--bg2);border:1px solid var(--border);border-radius:4px;padding:.6em .5em;display:flex;flex-direction:column;gap:.4em}
+.band.off{opacity:.45}
+.band-top{display:flex;align-items:center;justify-content:space-between;gap:.3em}
+.band-name{font-family:'Lucida Console',Monaco,monospace;font-size:.62rem;letter-spacing:.06em}
+.band select{width:100%;background:var(--bg);color:var(--fg);border:1px solid var(--border);padding:.2em;font-size:.66rem;border-radius:2px;font-family:'Lucida Console',Monaco,monospace}
+.band .row{display:flex;flex-direction:column;gap:.1em}
+.band .row span{font-family:'Lucida Console',Monaco,monospace;font-size:.6rem;color:var(--fg-dim);display:flex;justify-content:space-between}
+.band input[type=range]{width:100%;accent-color:var(--accent)}
+.band .sw{width:14px;height:14px;accent-color:var(--accent)}
+.status{font-family:'Lucida Console',Monaco,monospace;font-size:.72rem;color:var(--fg-dim);padding:.4em 0}
+.status b{color:var(--accent)}
+.hint{font-size:.8rem;color:var(--fg-dim);font-style:italic;margin:.4em 0 0}
+</style>
+</head>
+<body>
+
+<header>
+  <canvas id="hero"></canvas>
+  <div class="content">
+    <h1>The Parametric <em>Equaliser</em></h1>
+    <p class="subtitle">From the bilinear transform to a live, hand-written biquad cascade you can drag with your fingers. The RBJ Audio-EQ Cookbook, rendered honestly in the browser.</p>
+    <div class="people"><span>RBJ Cookbook</span><span>Biquad · Direct Form I</span><span>Web Audio · JUCE</span></div>
+    <a href="#s1" class="btn">Begin ↓</a>
+  </div>
+</header>
+
+<nav id="toc">
+  <a href="#s1">1 · Overview</a>
+  <a href="#s2">2 · The Biquad</a>
+  <a href="#s3">3 · The Cookbook</a>
+  <a href="#s4">4 · Magnitude &amp; Phase</a>
+  <a href="#s5">5 · Live Demo</a>
+  <a href="#s6">6 · Extra Views</a>
+  <a href="#s7">7 · In JUCE</a>
+  <a href="#s8">8 · History</a>
+  <a href="#s9">9 · Comparisons</a>
+  <a href="#s10">10 · References</a>
+</nav>
+
+<!-- ============================================================= 1 -->
+<section id="s1">
+  <h2><span class="num">01</span>What an equaliser really is</h2>
+  <p class="lead">An equaliser is a bank of linear, time-invariant filters placed in series across an audio signal. Each filter reshapes the spectrum in one region — a boost here, a cut there, a slope rolled off at the extremes — without inventing anything that was not already present. Everything an EQ does can be written as a single transfer function, and almost every knob you have ever turned on a channel strip is, underneath, one <strong>second-order section</strong>: a biquad.</p>
+  <p>The word "equalise" is a historical accident. Early telephone and disc-cutting engineers used compensating networks to <em>equalise</em> the frequency-dependent losses of long cable runs and the RIAA recording curve — to make the output flat again. Musicians inherited the tool and inverted the intent: we now reach for an EQ precisely to make things <em>un</em>-flat, to carve space in a mix, to tame a resonant room mode, or to flatter a voice. The mathematics did not change; only the aesthetics did.</p>
+  <p>This page builds a full <strong>parametric</strong> equaliser — one where frequency, gain and bandwidth are all continuously adjustable per band — from first principles. We derive the biquad from the analogue prototype via the bilinear transform, quote Robert Bristow-Johnson's celebrated cookbook coefficient formulas, and then run those exact formulas in a hand-written <code>AudioWorklet</code> so that the equation printed on the page is quite literally the code processing the sound. You can drag six bands across a live spectrum and hear every move.</p>
+  <div class="note">Every filter curve, spectrum and animation on this page is computed live from the same coefficient formulas — there are no images and no pre-baked data. What you read is what you hear.</div>
+</section>
+
+<!-- ============================================================= 2 -->
+<section id="s2">
+  <h2><span class="num">02</span>The biquad and the bilinear transform</h2>
+  <p>A biquad ("bi-quadratic") is a filter whose transfer function is the ratio of two quadratics in the delay operator $z^{-1}$. In the $z$-domain,</p>
+  <div class="math">$$H(z)=\frac{b_0+b_1 z^{-1}+b_2 z^{-2}}{a_0+a_1 z^{-1}+a_2 z^{-2}}.$$</div>
+  <p>Realised as a <strong>Direct Form I</strong> difference equation — the most transparent arrangement, with the two feed-forward delays and two feedback delays kept separate — a normalised biquad computes each output sample as</p>
+  <div class="math">$$y[n]=\frac{b_0}{a_0}x[n]+\frac{b_1}{a_0}x[n-1]+\frac{b_2}{a_0}x[n-2]-\frac{a_1}{a_0}y[n-1]-\frac{a_2}{a_0}y[n-2].$$</div>
+  <p>Two multiply-accumulates on past inputs, two on past outputs, five coefficients, four state registers. That is the entire cost of one EQ band, and it is why a modern console can afford dozens of them per channel.</p>
+
+  <h3>Where the coefficients come from</h3>
+  <p>The recipe starts in the continuous-time world, where a second-order section has a Laplace transfer function $H(s)$ built from an analogue prototype — a resonant RLC network, or its op-amp equivalent. To move it into a sampled system we need a map from the $s$-plane to the $z$-plane that (a) is algebraically simple and (b) keeps a stable analogue filter stable. The <strong>bilinear transform</strong> does exactly this:</p>
+  <div class="math">$$s \;\longleftarrow\; \frac{2}{T}\,\frac{1-z^{-1}}{1+z^{-1}},\qquad T=\frac{1}{f_s}.$$</div>
+  <p>It maps the entire imaginary $s$-axis (all analogue frequencies $0\!\to\!\infty$) onto the unit circle in the $z$-plane exactly once, and the whole open left half-plane to the interior of the unit circle — so stability is preserved. Substituting this into $H(s)$ and clearing denominators always yields a ratio of quadratics in $z^{-1}$: a biquad. The price is <strong>frequency warping</strong>: the analogue frequency $\Omega$ and the digital frequency $\omega$ are related by $\Omega=\frac{2}{T}\tan(\omega/2)$. The cookbook formulas absorb this warp by <em>pre-warping</em> the design frequency, which is why they are written directly in terms of the digital centre frequency rather than an analogue one.</p>
+
+  <details class="expandable">
+    <summary>Derivation — a second-order low-pass through the bilinear transform</summary>
+    <div class="inner">
+      <p>Take the normalised analogue low-pass prototype with centre frequency $\Omega_0$ and quality factor $Q$:</p>
+      <div class="math">$$H(s)=\frac{\Omega_0^{2}}{s^{2}+\dfrac{\Omega_0}{Q}s+\Omega_0^{2}}.$$</div>
+      <p>Pre-warp the cutoff so the digital and analogue responses coincide there: set $\Omega_0=\tan(\omega_0/2)\cdot(2/T)$ with $\omega_0=2\pi f_0/f_s$. Substitute $s=\frac{2}{T}\frac{1-z^{-1}}{1+z^{-1}}$ and multiply top and bottom by $(1+z^{-1})^2$. Collecting powers of $z^{-1}$ gives numerator and denominator quadratics whose coefficients, after defining $\alpha=\sin\omega_0/(2Q)$, reduce to exactly the cookbook LPF entries in §3:</p>
+      <div class="math">$$b_0=\tfrac{1-\cos\omega_0}{2},\; b_1=1-\cos\omega_0,\; b_2=\tfrac{1-\cos\omega_0}{2},$$</div>
+      <div class="math">$$a_0=1+\alpha,\; a_1=-2\cos\omega_0,\; a_2=1-\alpha.$$</div>
+      <p>The trigonometric substitutions $\cos\omega_0$ and $\sin\omega_0$ appear because the pre-warp tangent, once carried through the algebra, collapses into these compact forms. Bristow-Johnson's contribution was to tabulate the result for every common response so that no one need repeat the algebra.</p>
+    </div>
+  </details>
+</section>
+
+<!-- ============================================================= 3 -->
+<section id="s3">
+  <h2><span class="num">03</span>The RBJ Audio-EQ Cookbook</h2>
+  <p>In the late 1990s Robert Bristow-Johnson posted a single plain-text document to the music-dsp mailing list that has since become the most-cited page in practical audio DSP. It gives, for each classic response, the five biquad coefficients as closed-form expressions of three shared intermediate quantities. Define</p>
+  <div class="math">$$\omega_0=\frac{2\pi f_0}{f_s},\qquad \alpha=\frac{\sin\omega_0}{2Q},\qquad A=10^{\,G/40},$$</div>
+  <p>where $f_0$ is the centre or corner frequency, $Q$ the quality factor (bandwidth), $G$ the gain in decibels for peaking and shelving types, and $A$ therefore the <em>amplitude</em> gain. Note the divide-by-40, not 20: peaking and shelf filters place $A$ on both the numerator and denominator, so the realised gain is $A^2$ in power terms, i.e. $G$ dB. Below, $a_0$ is the normalising denominator — divide every coefficient by it before use.</p>
+
+  <h3>Peaking (bell) filter</h3>
+  <div class="math">$$\begin{aligned}
+  b_0&=1+\alpha A, & b_1&=-2\cos\omega_0, & b_2&=1-\alpha A,\\
+  a_0&=1+\alpha/A, & a_1&=-2\cos\omega_0, & a_2&=1-\alpha/A.
+  \end{aligned}$$</div>
+  <p>The symmetry between numerator and denominator is what makes a bell boost and its matching cut exact mirror images: swap $A\leftrightarrow 1/A$ and the roles of the two quadratics exchange.</p>
+
+  <h3>Low shelf</h3>
+  <div class="math">$$\begin{aligned}
+  b_0&=A\big[(A{+}1)-(A{-}1)\cos\omega_0+2\sqrt{A}\,\alpha\big],\\
+  b_1&=2A\big[(A{-}1)-(A{+}1)\cos\omega_0\big],\\
+  b_2&=A\big[(A{+}1)-(A{-}1)\cos\omega_0-2\sqrt{A}\,\alpha\big],\\
+  a_0&=(A{+}1)+(A{-}1)\cos\omega_0+2\sqrt{A}\,\alpha,\\
+  a_1&=-2\big[(A{-}1)+(A{+}1)\cos\omega_0\big],\\
+  a_2&=(A{+}1)+(A{-}1)\cos\omega_0-2\sqrt{A}\,\alpha.
+  \end{aligned}$$</div>
+
+  <h3>High shelf</h3>
+  <div class="math">$$\begin{aligned}
+  b_0&=A\big[(A{+}1)+(A{-}1)\cos\omega_0+2\sqrt{A}\,\alpha\big],\\
+  b_1&=-2A\big[(A{-}1)+(A{+}1)\cos\omega_0\big],\\
+  b_2&=A\big[(A{+}1)+(A{-}1)\cos\omega_0-2\sqrt{A}\,\alpha\big],\\
+  a_0&=(A{+}1)-(A{-}1)\cos\omega_0+2\sqrt{A}\,\alpha,\\
+  a_1&=2\big[(A{-}1)-(A{+}1)\cos\omega_0\big],\\
+  a_2&=(A{+}1)-(A{-}1)\cos\omega_0-2\sqrt{A}\,\alpha.
+  \end{aligned}$$</div>
+
+  <h3>Low-pass, high-pass and notch</h3>
+  <p>These have no gain parameter — they either pass or reject — so $A$ drops out and the numerator carries the whole shape:</p>
+  <div class="math">$$\text{LPF: } b=\Big[\tfrac{1-\cos\omega_0}{2},\;1-\cos\omega_0,\;\tfrac{1-\cos\omega_0}{2}\Big],$$</div>
+  <div class="math">$$\text{HPF: } b=\Big[\tfrac{1+\cos\omega_0}{2},\;-(1+\cos\omega_0),\;\tfrac{1+\cos\omega_0}{2}\Big],$$</div>
+  <div class="math">$$\text{Notch: } b=\big[\,1,\;-2\cos\omega_0,\;1\,\big],$$</div>
+  <p>with the common denominator $a=[\,1+\alpha,\;-2\cos\omega_0,\;1-\alpha\,]$ for all three. The high-pass is the workhorse of every mix: a gentle $Q\approx0.7$ (Butterworth) roll-off from 20–40 Hz removes subsonic rumble and inter-track mud that a single-band section handles for almost no CPU.</p>
+
+  <table>
+    <thead><tr><th>Type</th><th>Params used</th><th>Typical use</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Peaking</strong></td><td>f, gain, Q</td><td>Surgical cut or musical boost of a resonance</td></tr>
+      <tr><td><strong>Low shelf</strong></td><td>f, gain, Q</td><td>Overall weight / warmth below a corner</td></tr>
+      <tr><td><strong>High shelf</strong></td><td>f, gain, Q</td><td>"Air", brightness above a corner</td></tr>
+      <tr><td><strong>High-pass</strong></td><td>f, Q</td><td>Rumble / DC removal, low-end clean-up</td></tr>
+      <tr><td><strong>Low-pass</strong></td><td>f, Q</td><td>De-essing send, taming harshness, effects</td></tr>
+      <tr><td><strong>Notch</strong></td><td>f, Q</td><td>Killing a single tone: mains hum, feedback</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================= 4 -->
+<section id="s4">
+  <h2><span class="num">04</span>Reading the response off the unit circle</h2>
+  <p>Coefficients are not a spectrum. To see what a biquad <em>does</em> we evaluate its transfer function on the unit circle, where $z=e^{j\omega}$ and $\omega=2\pi f/f_s$ runs from $0$ (DC) to $\pi$ (Nyquist). The complex frequency response is</p>
+  <div class="math">$$H(e^{j\omega})=\frac{b_0+b_1 e^{-j\omega}+b_2 e^{-2j\omega}}{a_0+a_1 e^{-j\omega}+a_2 e^{-2j\omega}}.$$</div>
+  <p>The <strong>magnitude response</strong> $|H(e^{j\omega})|$ — how much each frequency is boosted or cut — is the modulus of that ratio, usually plotted in decibels as $20\log_{10}|H|$. The <strong>phase response</strong> $\arg H(e^{j\omega})$ is its argument, and its negative derivative is the group delay. A minimum-phase biquad like these couples the two: you cannot change the magnitude without incurring the phase shift that a causal, stable filter obliges. Only a linear-phase (FIR) EQ escapes it, at the cost of latency and pre-ring.</p>
+  <p>Evaluating the modulus is just book-keeping with a complex exponential. Writing $c=\cos\omega$, $s=\sin\omega$ and stepping to the second harmonic with $\cos 2\omega$, $\sin 2\omega$, the numerator's real and imaginary parts are $\Re=b_0+b_1 c+b_2\cos 2\omega$ and $\Im=-(b_1 s+b_2\sin 2\omega)$, and similarly for the denominator; the magnitude is the ratio of the two hypotenuses. This is precisely the function <code>evalBiquad()</code> that draws the green curve in the demo below, and cascading bands means <em>multiplying</em> their complex responses (adding their dB curves and their phases).</p>
+  <div class="note">Cascade = multiply in magnitude, add in dB, add in phase. Six bands in series give one product response — which is exactly what the plugin computes, point by point, every animation frame.</div>
+</section>
+
+<!-- ============================================================= 5 : LIVE DEMO -->
+<section id="s5">
+  <h2><span class="num">05</span>Live demo — a six-band parametric EQ</h2>
+  <p class="lead">Everything here runs on hand-written biquads. Six bands — a high-pass, a low shelf, three bells and a high shelf — are cascaded inside an <code>AudioWorklet</code> executing the Direct Form I difference equation sample by sample. The green curve is the product of the six transfer functions evaluated on the unit circle; the ghostly fill behind it is a live FFT of the output. Drag the numbered nodes, or use the per-band strips, and listen.</p>
+
+  <div class="plugin">
+    <div class="plugin-head">
+      <span class="name">◈ Parametric EQ · 6 Band</span>
+      <span class="brand">DSP &amp; MUSIC</span>
+    </div>
+    <div class="plugin-body">
+      <div class="plugin-display">
+        <canvas id="eqCanvas" height="340"></canvas>
+      </div>
+
+      <div class="bands" id="bandStrips"></div>
+
+      <div class="rack" style="margin-top:1.3em;align-items:center">
+        <div class="knob-wrap">
+          <canvas class="knob" id="knobOut" width="60" height="60"></canvas>
+          <div class="knob-label">Output</div>
+          <div class="knob-val" id="knobOutVal">0.0 dB</div>
+        </div>
+        <div class="knob-wrap">
+          <canvas class="knob" id="knobMix" width="60" height="60"></canvas>
+          <div class="knob-label">Mix</div>
+          <div class="knob-val" id="knobMixVal">100%</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:.3em;align-items:center">
+          <div class="meter" id="meter" style="height:60px"></div>
+          <div class="knob-label">Out</div>
+        </div>
+        <div style="flex:1;min-width:180px">
+          <div class="status" id="status">Idle — pick a source and press Play.</div>
+          <label style="font-size:.75rem;color:var(--fg-dim);font-family:'Lucida Console',Monaco,monospace;display:flex;gap:.5em;align-items:center;margin-top:.3em">
+            <input type="checkbox" id="showBands"> show individual band curves
+          </label>
+          <label style="font-size:.75rem;color:var(--fg-dim);font-family:'Lucida Console',Monaco,monospace;display:flex;gap:.5em;align-items:center;margin-top:.3em">
+            <input type="checkbox" id="showSpectrum" checked> show spectrum analyser
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div class="transport">
+      <button id="playBtn" class="btn">▶ Play</button>
+      <span class="seg" id="srcSeg">
+        <button data-src="loop" class="active">Loop</button>
+        <button data-src="mic">Mic</button>
+        <button data-src="file">File</button>
+      </span>
+      <input type="file" id="fileInput" accept="audio/*" style="display:none">
+      <span class="seg" id="abSeg">
+        <button data-ab="A" class="active">A · EQ</button>
+        <button data-ab="B">B · Bypass</button>
+      </span>
+      <span class="led" id="clipLed"></span><span class="ab-tag">CLIP</span>
+      <button id="flatBtn" class="btn" style="background:var(--bg);color:var(--fg-dim);border:1px solid var(--border)">Flatten</button>
+    </div>
+  </div>
+
+  <p class="hint">Drag a node horizontally to sweep frequency, vertically to change gain (for bells and shelves) or Q (for the high-pass, low-pass and notch). The mouse wheel over a node adjusts its Q; double-clicking resets that band. On a phone, drag with one finger. The built-in loop synthesises a kick, a snare, a bass line and a sustained chord pad so that moves in every region are audible.</p>
+</section>
+
+<!-- ============================================================= 6 : EXTRA VIEWS -->
+<section id="s6">
+  <h2><span class="num">06</span>Extra views — phase and the single biquad</h2>
+  <p>The main display sums the magnitude of all six bands. Two further canvases isolate the pieces. First, the <strong>phase response</strong> of the same cascade, wrapped to $\pm180^\circ$ — watch how a bell boost drags the phase one way on its low side and the other on its high side, the unavoidable signature of a minimum-phase filter:</p>
+  <div class="viz">
+    <canvas id="phaseCanvas" height="180"></canvas>
+    <div class="viz-caption">Cascade phase $\arg H(e^{j\omega})$, computed live from the same coefficients as the demo above.</div>
+  </div>
+
+  <p>Second, a self-contained <strong>single-biquad explorer</strong>. This one makes no sound; it simply draws $20\log_{10}|H|$ for one filter so you can see, in isolation, how frequency, gain and $Q$ deform a single second-order section. Raising $Q$ narrows a bell and steepens a shelf's overshoot; the coefficient formulas of §3 are doing all of it.</p>
+  <div class="viz">
+    <canvas id="oneCanvas" height="200"></canvas>
+    <div class="controls">
+      <label>Type
+        <select id="oneType">
+          <option value="peaking">Peaking</option>
+          <option value="lowshelf">Low shelf</option>
+          <option value="highshelf">High shelf</option>
+          <option value="highpass">High-pass</option>
+          <option value="lowpass">Low-pass</option>
+          <option value="notch">Notch</option>
+        </select>
+      </label>
+      <label>Freq <input type="range" id="oneFreq" min="1.3" max="4.3" step="0.001" value="3"><span id="oneFreqV" style="color:var(--accent);min-width:64px">1000 Hz</span></label>
+      <label>Gain <input type="range" id="oneGain" min="-24" max="24" step="0.1" value="9"><span id="oneGainV" style="color:var(--accent);min-width:56px">+9.0 dB</span></label>
+      <label>Q <input type="range" id="oneQ" min="0.1" max="12" step="0.01" value="2"><span id="oneQV" style="color:var(--accent);min-width:44px">2.00</span></label>
+    </div>
+    <div class="viz-caption">One RBJ biquad, magnitude only — the atomic unit every EQ is built from.</div>
+  </div>
+</section>
+
+<!-- ============================================================= 7 : JUCE -->
+<section id="s7">
+  <h2><span class="num">07</span>The same filter in JUCE</h2>
+  <p>The browser demo hand-rolls the difference equation for pedagogy. In a shipping plug-in you would normally lean on <code>juce::dsp::IIR</code>, whose <code>Coefficients</code> factory methods implement these very cookbook formulas. Here is a compact but idiomatic sketch: an <code>AudioProcessorValueTreeState</code> parameter layout for one band, a <code>ProcessorDuplicator</code> so a mono coefficient set runs on a stereo (or N-channel) signal, and the coefficient update in <code>parameterChanged</code>.</p>
+
+  <pre><code>// --- PluginProcessor.h (essentials) ---
+class EqAudioProcessor : public juce::AudioProcessor,
+                         private juce::AudioProcessorValueTreeState::Listener
+{
+public:
+    using Filter     = juce::dsp::IIR::Filter&lt;float&gt;;
+    using Coeffs     = juce::dsp::IIR::Coefficients&lt;float&gt;;
+    using Duplicator = juce::dsp::ProcessorDuplicator&lt;Filter, Coeffs&gt;;
+
+    EqAudioProcessor();
+    void prepareToPlay (double sr, int blockSize) override;
+    void processBlock (juce::AudioBuffer&lt;float&gt;&amp;, juce::MidiBuffer&amp;) override;
+
+    juce::AudioProcessorValueTreeState apvts;
+
+private:
+    static juce::AudioProcessorValueTreeState::ParameterLayout makeLayout();
+    void parameterChanged (const juce::String&amp; id, float value) override;
+    void updateBand (int i);
+
+    double sampleRate = 44100.0;
+    juce::dsp::ProcessorChain&lt;Duplicator, Duplicator, Duplicator,
+                              Duplicator, Duplicator, Duplicator&gt; chain;
+};</code></pre>
+  <div class="code-caption">Six duplicators in a ProcessorChain — one per band, exactly mirroring the JS cascade.</div>
+
+  <pre><code>// --- parameter layout: three params per band ---
+juce::AudioProcessorValueTreeState::ParameterLayout
+EqAudioProcessor::makeLayout()
+{
+    juce::AudioProcessorValueTreeState::ParameterLayout layout;
+    const char* names[] = { "hp","ls","p1","p2","p3","hs" };
+
+    for (int b = 0; b &lt; 6; ++b)
+    {
+        auto id = juce::String (names[b]);
+        layout.add (std::make_unique&lt;juce::AudioParameterFloat&gt;(
+            id + "_freq", "Freq " + id,
+            juce::NormalisableRange&lt;float&gt;(20.f, 20000.f, 1.f, 0.25f), // skewed = log
+            (float) juce::jmap (b, 0, 5, 30, 9000)));
+        layout.add (std::make_unique&lt;juce::AudioParameterFloat&gt;(
+            id + "_gain", "Gain " + id,
+            juce::NormalisableRange&lt;float&gt;(-24.f, 24.f, 0.1f), 0.f));
+        layout.add (std::make_unique&lt;juce::AudioParameterFloat&gt;(
+            id + "_q", "Q " + id,
+            juce::NormalisableRange&lt;float&gt;(0.1f, 12.f, 0.001f, 0.3f), 0.707f));
+    }
+    return layout;
+}
+
+// --- turning parameters into coefficients ---
+void EqAudioProcessor::updateBand (int i)
+{
+    const char* names[] = { "hp","ls","p1","p2","p3","hs" };
+    auto id = juce::String (names[i]);
+    const float f = apvts.getRawParameterValue (id + "_freq")-&gt;load();
+    const float g = apvts.getRawParameterValue (id + "_gain")-&gt;load();
+    const float q = apvts.getRawParameterValue (id + "_q")   -&gt;load();
+    const float A = juce::Decibels::decibelsToGain (g);
+
+    juce::dsp::IIR::Coefficients&lt;float&gt;::Ptr c;
+    switch (i)
+    {
+        case 0: c = Coeffs::makeHighPass  (sampleRate, f, q);       break;
+        case 1: c = Coeffs::makeLowShelf  (sampleRate, f, q, A);    break;
+        case 5: c = Coeffs::makeHighShelf (sampleRate, f, q, A);    break;
+        default:c = Coeffs::makePeakFilter(sampleRate, f, q, A);    break;
+    }
+    // route to the i-th duplicator in the chain
+    switch (i)
+    {
+        case 0: *chain.get&lt;0&gt;().state = *c; break;
+        case 1: *chain.get&lt;1&gt;().state = *c; break;
+        case 2: *chain.get&lt;2&gt;().state = *c; break;
+        case 3: *chain.get&lt;3&gt;().state = *c; break;
+        case 4: *chain.get&lt;4&gt;().state = *c; break;
+        case 5: *chain.get&lt;5&gt;().state = *c; break;
+    }
+}
+
+void EqAudioProcessor::processBlock (juce::AudioBuffer&lt;float&gt;&amp; buffer,
+                                     juce::MidiBuffer&amp;)
+{
+    juce::dsp::AudioBlock&lt;float&gt; block (buffer);
+    juce::dsp::ProcessContextReplacing&lt;float&gt; ctx (block);
+    chain.process (ctx);
+}</code></pre>
+  <div class="code-caption">makePeakFilter / makeLowShelf / makeHighShelf are JUCE's names for the cookbook formulas of §3.</div>
+
+  <p>For readers who want to see that the library is doing nothing magical, here is the raw hand-coded biquad struct — the exact C++ analogue of the JavaScript that runs in the worklet. This maps one-to-one onto the Direct Form I equation of §2:</p>
+
+  <pre><code>// --- a bare biquad, Direct Form I, matching the JS worklet ---
+struct Biquad
+{
+    float b0=1, b1=0, b2=0, a1=0, a2=0;     // normalised (a0 == 1)
+    float x1=0, x2=0, y1=0, y2=0;           // state
+
+    inline float process (float x) noexcept
+    {
+        const float y = b0*x + b1*x1 + b2*x2 - a1*y1 - a2*y2;
+        x2 = x1; x1 = x;                    // shift input history
+        y2 = y1; y1 = y;                    // shift output history
+        return y;
+    }
+
+    void setPeaking (double fs, double f0, double dBgain, double Q)
+    {
+        const double A  = std::pow (10.0, dBgain / 40.0);
+        const double w0 = 2.0 * juce::MathConstants&lt;double&gt;::pi * f0 / fs;
+        const double cw = std::cos (w0), sw = std::sin (w0);
+        const double alpha = sw / (2.0 * Q);
+        const double a0 = 1.0 + alpha / A;
+        b0 = (float) ((1.0 + alpha * A) / a0);
+        b1 = (float) ((-2.0 * cw)       / a0);
+        b2 = (float) ((1.0 - alpha * A) / a0);
+        a1 = (float) ((-2.0 * cw)       / a0);
+        a2 = (float) ((1.0 - alpha / A) / a0);
+    }
+};</code></pre>
+  <div class="code-caption">Compare this struct's setPeaking with the biquadCoeffs() function driving the live demo — they are line-for-line the same arithmetic.</div>
+
+  <p>Drawing the response in the editor is the same unit-circle evaluation the demo performs: for a path across the component's width, map each pixel to a log frequency, accumulate the magnitude of every band with <code>Coefficients::getMagnitudeForFrequency</code>, convert to decibels, and <code>lineTo</code>.</p>
+</section>
+
+<!-- ============================================================= 8 : HISTORY -->
+<section id="s8">
+  <h2><span class="num">08</span>A short history of tone control</h2>
+  <div class="timeline">
+    <div class="timeline-item"><div class="timeline-year">1930s–1950s</div><div class="timeline-text">Passive equalisation is born of necessity: disc-cutting pre-emphasis, telephone line equalisers, and cinema loudspeaker compensation. Fixed LC networks correct known losses — the literal <em>equalising</em> of a channel.</div></div>
+    <div class="timeline-item"><div class="timeline-year">1951 · Pultec EQP-1A</div><div class="timeline-text">The Pulse Techniques program equaliser makes passive shelving musical. Its quirk of allowing simultaneous boost and cut at the same low frequency — producing a resonant dip above the boost — becomes a mixing legend still emulated today.</div></div>
+    <div class="timeline-item"><div class="timeline-year">1967–1970 · Neve 1073 · API 550</div><div class="timeline-text">Discrete-transistor console EQs define the sound of a decade. The Neve 1073's inductor-based bands and the API 550's stepped "Proportional-Q" curves establish opposing philosophies of colour that engineers still choose between deliberately.</div></div>
+    <div class="timeline-item"><div class="timeline-year">1972 · Massenburg</div><div class="timeline-text">George Massenburg presents the fully <strong>parametric</strong> equaliser to the AES: continuous, independent control of frequency, bandwidth and gain in one band. It is the conceptual template for every EQ on this page.</div></div>
+    <div class="timeline-item"><div class="timeline-year">1980s</div><div class="timeline-text">Digital EQ arrives in early workstations and the first plug-ins. The graphic EQ (fixed bands, faders) and the parametric coexist; the mathematics moves from op-amps and inductors to sampled biquads.</div></div>
+    <div class="timeline-item"><div class="timeline-year">late 1990s · The Cookbook</div><div class="timeline-text">Robert Bristow-Johnson's Audio-EQ Cookbook circulates on the music-dsp list, giving every developer the same battle-tested coefficient formulas. It quietly standardises how the world's software EQs are built.</div></div>
+    <div class="timeline-item"><div class="timeline-year">2000s</div><div class="timeline-text">Linear-phase EQ becomes practical: FFT-based designs trade latency and pre-ring for zero phase distortion, prized in mastering where phase coherence across a stereo bus matters.</div></div>
+    <div class="timeline-item"><div class="timeline-year">2010s · Pro-Q</div><div class="timeline-text">FabFilter's Pro-Q popularises the interactive, drag-the-node interface with a live analyser behind the curve — the very interaction model reproduced in this demo — and dynamic per-band behaviour blurring the line between EQ and multiband compression.</div></div>
+  </div>
+</section>
+
+<!-- ============================================================= 9 : COMPARISONS -->
+<section id="s9">
+  <h2><span class="num">09</span>Kinds of equaliser, compared</h2>
+  <table>
+    <thead><tr><th>Type</th><th>Control</th><th>Strengths</th><th>Trade-offs</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Graphic</strong></td><td>Fixed bands, one fader each</td><td>Fast, visual, live-sound staple</td><td>Coarse; overlapping bands interact</td></tr>
+      <tr><td><strong>Parametric</strong></td><td>Continuous f, gain, Q per band</td><td>Surgical and musical; the modern default</td><td>Needs skill; easy to over-process</td></tr>
+      <tr><td><strong>Shelving</strong></td><td>Corner + gain (broad)</td><td>Gentle tonal tilt, natural sounding</td><td>Not for isolating a single frequency</td></tr>
+      <tr><td><strong>Minimum-phase (IIR)</strong></td><td>Biquads — this page</td><td>Cheap, zero latency, "analogue" feel</td><td>Magnitude change drags phase with it</td></tr>
+      <tr><td><strong>Linear-phase (FIR)</strong></td><td>FFT / long convolution</td><td>No phase distortion; mastering-grade</td><td>Latency and pre-ring on transients</td></tr>
+    </tbody>
+  </table>
+  <p>The demo above is squarely a minimum-phase parametric EQ combining shelving and bell sections — the configuration of a classic mixing channel strip. The high-pass and shelves anchor the extremes; the three bells do the detailed carving in between.</p>
+</section>
+
+<!-- ============================================================= 10 : REFERENCES -->
+<section id="s10">
+  <h2><span class="num">10</span>References &amp; further reading</h2>
+  <div class="references">
+    <h3>Sources</h3>
+    <ol>
+      <li>R. Bristow-Johnson, <em>Cookbook formulae for audio EQ biquad filter coefficients</em>, music-dsp mailing list / Analog Devices application note (c. 1998–2005). The canonical source for every coefficient in §3.</li>
+      <li>U. Zölzer (ed.), <em>DAFX: Digital Audio Effects</em>, 2nd ed., Wiley, 2011 — filter design, the bilinear transform and equaliser structures.</li>
+      <li>G. Massenburg, <em>Parametric Equalization</em>, presented at the 42nd AES Convention, 1972 — the origin of continuously variable, independent band control.</li>
+      <li>J. O. Smith III, <em>Introduction to Digital Filters, with Audio Applications</em>, W3K Publishing / CCRMA (online) — transfer functions, the unit circle and biquad realisations.</li>
+      <li>A. V. Oppenheim &amp; R. W. Schafer, <em>Discrete-Time Signal Processing</em>, 3rd ed., Pearson, 2010 — the bilinear transform and $z$-plane fundamentals.</li>
+      <li>U. Zölzer, <em>Digital Audio Signal Processing</em>, 2nd ed., Wiley, 2008 — practical shelving and peaking filter derivations.</li>
+      <li>W3C, <em>Web Audio API</em> specification — <code>AudioWorklet</code>, <code>AnalyserNode</code>, and the processing model used here.</li>
+    </ol>
+  </div>
+
+  <div class="related-box">
+    <h3>Explore the rest of the collection</h3>
+    <ul>
+      <li><a href="https://brendanjameslynskey.github.io/Audio_Plugins/">Audio Plugins — the hub</a> · the map to every plug-in and the JUCE tutorial.</li>
+      <li><a href="https://brendanjameslynskey.github.io/JUCE_Tutorial/">JUCE Tutorial</a> · how the C++ listings in §7 fit into a real plug-in project.</li>
+      <li><a href="https://brendanjameslynskey.github.io/Plugin_Example_Compressor/">Compressor</a> · dynamics, the natural partner to spectral shaping.</li>
+      <li><a href="https://brendanjameslynskey.github.io/Plugin_Example_Delay/">Delay</a> · another biquad neighbour, where feedback meets filtering.</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  Part of the <a href="https://github.com/BrendanJamesLynskey/DSP_and_Music">DSP &amp; Music</a> collection · Brendan Lynskey
+</footer>
+
+<script>
+/* =====================================================================
+   Shared DSP maths — RBJ cookbook coefficients + unit-circle evaluation.
+   The very same functions post coefficients to the worklet AND draw the
+   curves, so the picture and the sound are guaranteed to agree.
+   ===================================================================== */
+const IDENTITY = {b0:1,b1:0,b2:0,a1:0,a2:0};
+
+function biquadCoeffs(type, f0, dBgain, Q, fs){
+  f0 = Math.min(Math.max(f0, 10), fs*0.49);
+  Q  = Math.max(Q, 0.05);
+  const A  = Math.pow(10, dBgain/40);
+  const w0 = 2*Math.PI*f0/fs;
+  const cw = Math.cos(w0), sw = Math.sin(w0);
+  const alpha = sw/(2*Q);
+  let b0,b1,b2,a0,a1,a2;
+  switch(type){
+    case 'lowpass':
+      b0=(1-cw)/2; b1=1-cw; b2=(1-cw)/2;
+      a0=1+alpha; a1=-2*cw; a2=1-alpha; break;
+    case 'highpass':
+      b0=(1+cw)/2; b1=-(1+cw); b2=(1+cw)/2;
+      a0=1+alpha; a1=-2*cw; a2=1-alpha; break;
+    case 'notch':
+      b0=1; b1=-2*cw; b2=1;
+      a0=1+alpha; a1=-2*cw; a2=1-alpha; break;
+    case 'peaking':
+      b0=1+alpha*A; b1=-2*cw; b2=1-alpha*A;
+      a0=1+alpha/A; a1=-2*cw; a2=1-alpha/A; break;
+    case 'lowshelf':{
+      const sq=2*Math.sqrt(A)*alpha;
+      b0=    A*((A+1)-(A-1)*cw+sq);
+      b1=  2*A*((A-1)-(A+1)*cw);
+      b2=    A*((A+1)-(A-1)*cw-sq);
+      a0=       (A+1)+(A-1)*cw+sq;
+      a1=   -2*((A-1)+(A+1)*cw);
+      a2=       (A+1)+(A-1)*cw-sq; break; }
+    case 'highshelf':{
+      const sq=2*Math.sqrt(A)*alpha;
+      b0=    A*((A+1)+(A-1)*cw+sq);
+      b1= -2*A*((A-1)+(A+1)*cw);
+      b2=    A*((A+1)+(A-1)*cw-sq);
+      a0=       (A+1)-(A-1)*cw+sq;
+      a1=    2*((A-1)-(A+1)*cw);
+      a2=       (A+1)-(A-1)*cw-sq; break; }
+    default: return {...IDENTITY};
+  }
+  return {b0:b0/a0, b1:b1/a0, b2:b2/a0, a1:a1/a0, a2:a2/a0};
+}
+
+// Complex frequency response of one normalised biquad at digital freq w (rad/sample).
+function evalBiquad(c, w){
+  const c1=Math.cos(-w),   s1=Math.sin(-w);
+  const c2=Math.cos(-2*w), s2=Math.sin(-2*w);
+  const nr=c.b0 + c.b1*c1 + c.b2*c2;
+  const ni=        c.b1*s1 + c.b2*s2;
+  const dr=1     + c.a1*c1 + c.a2*c2;
+  const di=        c.a1*s1 + c.a2*s2;
+  const denom=dr*dr+di*di;
+  return { re:(nr*dr+ni*di)/denom, im:(ni*dr-nr*di)/denom };
+}
+function magDb(c, w){
+  const h=evalBiquad(c,w);
+  return 20*Math.log10(Math.sqrt(h.re*h.re+h.im*h.im)+1e-12);
+}
+
+/* =====================================================================
+   Band model — six bands cascaded.
+   ===================================================================== */
+const TYPES=['highpass','lowshelf','peaking','peaking','peaking','highshelf'];
+const NAMES=['HPF','LOW','LO-MID','MID','HI-MID','HIGH'];
+const COLORS=['#4a9de8','#5ce89a','#e8d44a','#e8863a','#e85a7a','#b06ae8'];
+const bands=[
+  {type:'highpass', f:30,   gain:0, Q:0.707, on:true},
+  {type:'lowshelf', f:110,  gain:0, Q:0.707, on:true},
+  {type:'peaking',  f:350,  gain:0, Q:1.0,   on:true},
+  {type:'peaking',  f:1200, gain:0, Q:1.0,   on:true},
+  {type:'peaking',  f:4500, gain:0, Q:1.2,   on:true},
+  {type:'highshelf',f:9000, gain:0, Q:0.707, on:true},
+];
+const hasGain = t => (t==='peaking'||t==='lowshelf'||t==='highshelf');
+
+/* =====================================================================
+   Audio engine
+   ===================================================================== */
+let ctx=null, eqNode=null, srcNode=null, analyser=null, outGain=null, limiter=null;
+let usingScriptProc=false, spStages=[], spState=[];
+let sampleRate=44100;
+let playing=false, currentSrc='loop', ab='A';
+let micStream=null, fileBuffer=null, loopBuffer=null;
+let outputDb=0, mixVal=1;
+
+const workletCode = `
+class EQProcessor extends AudioWorkletProcessor {
+  constructor(){
+    super();
+    this.stages=[];      // array of {b0,b1,b2,a1,a2}
+    this.state=[];       // [channel][stage] = [x1,x2,y1,y2]
+    this.bypass=false;
+    this.mix=1;
+    this.port.onmessage=(e)=>{
+      const d=e.data;
+      if(d.type==='coeffs'){ this.stages=d.stages; }
+      else if(d.type==='bypass'){ this.bypass=d.value; }
+      else if(d.type==='mix'){ this.mix=d.value; }
+    };
+  }
+  process(inputs,outputs){
+    const input=inputs[0], output=outputs[0];
+    if(!input||input.length===0){ return true; }
+    const S=this.stages, ns=S.length;
+    for(let ch=0; ch<output.length; ch++){
+      const xin=input[ch]||input[0], yout=output[ch];
+      if(!xin){ yout.fill(0); continue; }
+      if(!this.state[ch]) this.state[ch]=[];
+      const st=this.state[ch];
+      for(let s=0;s<ns;s++){ if(!st[s]) st[s]=[0,0,0,0]; }
+      const N=yout.length;
+      for(let i=0;i<N;i++){
+        let x=xin[i]; const dry=x;
+        if(!this.bypass){
+          for(let s=0;s<ns;s++){
+            const c=S[s], m=st[s];
+            const y=c.b0*x + c.b1*m[0] + c.b2*m[1] - c.a1*m[2] - c.a2*m[3];
+            m[1]=m[0]; m[0]=x; m[3]=m[2]; m[2]=y;
+            x=y;
+          }
+          x = dry*(1-this.mix) + x*this.mix;
+        } else { x=dry; }
+        yout[i]=x;
+      }
+    }
+    return true;
+  }
+}
+registerProcessor('eq-processor', EQProcessor);
+`;
+
+function computeStages(){
+  return bands.map(b => b.on ? biquadCoeffs(b.type, b.f, hasGain(b.type)?b.gain:0, b.Q, sampleRate) : {...IDENTITY});
+}
+function pushCoeffs(){
+  const stages=computeStages();
+  if(eqNode && !usingScriptProc){ eqNode.port.postMessage({type:'coeffs', stages}); }
+  spStages=stages;
+}
+
+async function ensureAudio(){
+  if(ctx) return;
+  ctx = new (window.AudioContext||window.webkitAudioContext)();
+  sampleRate = ctx.sampleRate;
+  outGain  = ctx.createGain(); outGain.gain.value = Math.pow(10, outputDb/20);
+  analyser = ctx.createAnalyser(); analyser.fftSize=4096; analyser.smoothingTimeConstant=0.75;
+  limiter  = ctx.createDynamicsCompressor();
+  limiter.threshold.value=-1; limiter.knee.value=0; limiter.ratio.value=20;
+  limiter.attack.value=0.002; limiter.release.value=0.15;
+
+  let ok=false;
+  if(ctx.audioWorklet){
+    try{
+      const url=URL.createObjectURL(new Blob([workletCode],{type:'application/javascript'}));
+      await ctx.audioWorklet.addModule(url);
+      eqNode=new AudioWorkletNode(ctx,'eq-processor',{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2]});
+      ok=true;
+    }catch(err){ ok=false; }
+  }
+  if(!ok){
+    usingScriptProc=true;
+    const bufSize=1024;
+    eqNode=ctx.createScriptProcessor(bufSize,2,2);
+    eqNode.onaudioprocess=(e)=>{
+      const inp=e.inputBuffer, out=e.outputBuffer;
+      const ns=spStages.length;
+      for(let ch=0;ch<out.numberOfChannels;ch++){
+        const xin=inp.getChannelData(Math.min(ch,inp.numberOfChannels-1));
+        const yout=out.getChannelData(ch);
+        if(!spState[ch]) spState[ch]=[];
+        const st=spState[ch];
+        for(let s=0;s<ns;s++){ if(!st[s]) st[s]=[0,0,0,0]; }
+        for(let i=0;i<yout.length;i++){
+          let x=xin[i]; const dry=x;
+          if(ab==='A'){
+            for(let s=0;s<ns;s++){
+              const c=spStages[s], m=st[s];
+              const y=c.b0*x + c.b1*m[0] + c.b2*m[1] - c.a1*m[2] - c.a2*m[3];
+              m[1]=m[0]; m[0]=x; m[3]=m[2]; m[2]=y; x=y;
+            }
+            x=dry*(1-mixVal)+x*mixVal;
+          }
+          yout[i]=x;
+        }
+      }
+    };
+  }
+  eqNode.connect(outGain); outGain.connect(analyser); analyser.connect(limiter); limiter.connect(ctx.destination);
+  pushCoeffs();
+  setBypass(ab==='B');
+  setMix(mixVal);
+}
+
+function setBypass(on){ if(eqNode && !usingScriptProc) eqNode.port.postMessage({type:'bypass',value:on}); }
+function setMix(v){ mixVal=v; if(eqNode && !usingScriptProc) eqNode.port.postMessage({type:'mix',value:v}); }
+
+/* ---- built-in loop: kick + snare + bass + chord pad, seamless ---- */
+function buildLoop(){
+  const dur=4.0, sr=sampleRate, N=Math.floor(dur*sr);
+  const buf=ctx.createBuffer(2,N,sr);
+  const bpm=120, beat=60/bpm;             // 0.5 s → 8 beats over 4 s (seamless)
+  const chord=[220.0,261.63,329.63,392.0]; // A minor-ish pad (A C E G)
+  const bassSeq=[55.00,55.00,65.41,82.41]; // A1 A1 C2 E2, one per beat-pair
+  for(let ch=0; ch<2; ch++){
+    const d=buf.getChannelData(ch);
+    for(let n=0;n<N;n++){
+      const t=n/sr;
+      let s=0;
+      // --- chord pad (sustained, gentle tremolo) ---
+      let pad=0;
+      for(let k=0;k<chord.length;k++){
+        pad+=Math.sin(2*Math.PI*chord[k]*t + (ch?0.15:0));
+      }
+      pad*=0.045*(0.85+0.15*Math.sin(2*Math.PI*0.5*t));
+      s+=pad;
+      // --- bass (saw-ish, one note every 2 beats) ---
+      const bi=Math.floor(t/(2*beat))%bassSeq.length;
+      const bf=bassSeq[bi];
+      const bph=t*bf;
+      let bass=(2*(bph-Math.floor(bph))-1);           // naive saw
+      bass=bass - 0.5*(2*((bph*0.5)-Math.floor(bph*0.5))-1); // soften
+      const benv=Math.exp(-2.5*((t/(2*beat))%1));
+      s+=0.22*bass*benv;
+      // --- kick: four-on-the-floor every beat ---
+      const kphase=(t%beat)/beat;
+      if(kphase<0.5){
+        const kt=kphase*beat;
+        const f=45+80*Math.exp(-30*kt);
+        s+=0.9*Math.sin(2*Math.PI*f*kt)*Math.exp(-9*kt);
+      }
+      // --- snare/noise on the off-beats (beats 0.5,1.5,...) ---
+      const sphase=((t+beat*0.5)%(beat))/beat; // shifted
+      // place snare on every other beat's centre
+      const beatIdx=Math.floor(t/beat);
+      if(beatIdx%2===1){
+        const st=(t-beatIdx*beat);
+        if(st<0.18){
+          const noise=(Math.random()*2-1);
+          const tone=Math.sin(2*Math.PI*190*st);
+          s+=(0.5*noise+0.3*tone)*Math.exp(-22*st)*0.5;
+        }
+      }
+      d[n]=Math.tanh(s*0.9)*0.7;
+    }
+  }
+  return buf;
+}
+
+function startSource(){
+  stopSource();
+  if(currentSrc==='mic'){
+    if(!micStream){ status('Microphone not granted — press Mic again.'); return; }
+    srcNode=ctx.createMediaStreamSource(micStream);
+    srcNode.connect(eqNode);
+    status('Live — microphone → EQ.');
+  } else {
+    let buffer = currentSrc==='file' ? fileBuffer : (loopBuffer||(loopBuffer=buildLoop()));
+    if(!buffer){ status('No file loaded — drop an audio file or choose Loop.'); return; }
+    srcNode=ctx.createBufferSource();
+    srcNode.buffer=buffer; srcNode.loop=true;
+    srcNode.connect(eqNode);
+    srcNode.start();
+    status(currentSrc==='file' ? 'Playing dropped file → EQ.' : 'Playing built-in loop → EQ.');
+  }
+  playing=true;
+  document.getElementById('playBtn').textContent='❚❚ Stop';
+}
+function stopSource(){
+  if(srcNode){ try{ srcNode.stop&&srcNode.stop(); }catch(e){} try{srcNode.disconnect();}catch(e){} srcNode=null; }
+  playing=false;
+  document.getElementById('playBtn').textContent='▶ Play';
+}
+function status(m){ document.getElementById('status').innerHTML=m; }
+
+/* =====================================================================
+   Transport / source / A-B wiring
+   ===================================================================== */
+document.getElementById('playBtn').addEventListener('click', async ()=>{
+  await ensureAudio();
+  if(ctx.state==='suspended') await ctx.resume();
+  if(playing) stopSource(); else startSource();
+});
+document.getElementById('srcSeg').addEventListener('click', async (e)=>{
+  const b=e.target.closest('button'); if(!b) return;
+  [...e.currentTarget.children].forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  currentSrc=b.dataset.src;
+  if(currentSrc==='mic'){
+    await ensureAudio();
+    try{ micStream=await navigator.mediaDevices.getUserMedia({audio:true}); status('Microphone ready — press Play.'); }
+    catch(err){ status('Microphone blocked by the browser.'); }
+  } else if(currentSrc==='file'){
+    document.getElementById('fileInput').click();
+  }
+  if(playing) startSource();
+});
+document.getElementById('fileInput').addEventListener('change', async (e)=>{
+  const f=e.target.files[0]; if(!f) return;
+  await ensureAudio();
+  const arr=await f.arrayBuffer();
+  ctx.decodeAudioData(arr, (buf)=>{ fileBuffer=buf; currentSrc='file'; status('File decoded — press Play.'); if(playing) startSource(); },
+    ()=>status('Could not decode that file.'));
+});
+document.getElementById('abSeg').addEventListener('click',(e)=>{
+  const b=e.target.closest('button'); if(!b) return;
+  [...e.currentTarget.children].forEach(x=>x.classList.remove('active'));
+  b.classList.add('active'); ab=b.dataset.ab; setBypass(ab==='B');
+});
+document.getElementById('flatBtn').addEventListener('click',()=>{
+  bands.forEach((b,i)=>{ b.gain=0; if(!hasGain(b.type)) b.Q=0.707; });
+  buildStrips(); pushCoeffs();
+});
+// drop anywhere on the plugin
+const pluginEl=document.querySelector('.plugin');
+pluginEl.addEventListener('dragover',e=>{e.preventDefault();});
+pluginEl.addEventListener('drop', async e=>{
+  e.preventDefault(); const f=e.dataTransfer.files[0]; if(!f) return;
+  await ensureAudio(); const arr=await f.arrayBuffer();
+  ctx.decodeAudioData(arr,(buf)=>{ fileBuffer=buf; currentSrc='file';
+    document.querySelectorAll('#srcSeg button').forEach(x=>x.classList.toggle('active',x.dataset.src==='file'));
+    status('File decoded — press Play.'); if(playing) startSource(); });
+});
+document.getElementById('showBands').addEventListener('change',e=>{ SHOW_BANDS=e.target.checked; });
+document.getElementById('showSpectrum').addEventListener('change',e=>{ SHOW_SPEC=e.target.checked; });
+let SHOW_BANDS=false, SHOW_SPEC=true;
+
+/* =====================================================================
+   Per-band control strips
+   ===================================================================== */
+function buildStrips(){
+  const wrap=document.getElementById('bandStrips'); wrap.innerHTML='';
+  bands.forEach((b,i)=>{
+    const el=document.createElement('div');
+    el.className='band'+(b.on?'':' off'); el.dataset.i=i;
+    const gDisabled = hasGain(b.type)?'':'disabled';
+    el.innerHTML=
+      '<div class="band-top"><span class="band-name" style="color:'+COLORS[i]+'">'+ (i+1) +' '+NAMES[i]+'</span>'+
+        '<input type="checkbox" class="sw" '+(b.on?'checked':'')+'></div>'+
+      '<select>'+
+        '<option value="highpass">High-pass</option>'+
+        '<option value="lowpass">Low-pass</option>'+
+        '<option value="lowshelf">Low shelf</option>'+
+        '<option value="highshelf">High shelf</option>'+
+        '<option value="peaking">Peaking</option>'+
+        '<option value="notch">Notch</option>'+
+      '</select>'+
+      '<div class="row"><span>FREQ<b>'+fmtHz(b.f)+'</b></span>'+
+        '<input type="range" class="rf" min="1.3" max="4.3" step="0.001" value="'+Math.log10(b.f)+'"></div>'+
+      '<div class="row"><span>GAIN<b>'+(b.gain>=0?'+':'')+b.gain.toFixed(1)+'</b></span>'+
+        '<input type="range" class="rg" min="-24" max="24" step="0.1" value="'+b.gain+'" '+gDisabled+'></div>'+
+      '<div class="row"><span>Q<b>'+b.Q.toFixed(2)+'</b></span>'+
+        '<input type="range" class="rq" min="0.1" max="12" step="0.01" value="'+b.Q+'"></div>';
+    const sel=el.querySelector('select'); sel.value=b.type;
+    sel.addEventListener('change',()=>{ b.type=sel.value; if(!hasGain(b.type)) b.gain=0; buildStrips(); pushCoeffs(); });
+    el.querySelector('.sw').addEventListener('change',ev=>{ b.on=ev.target.checked; el.classList.toggle('off',!b.on); pushCoeffs(); });
+    el.querySelector('.rf').addEventListener('input',ev=>{ b.f=Math.pow(10,+ev.target.value); el.querySelector('.row b').textContent=fmtHz(b.f); pushCoeffs(); });
+    el.querySelector('.rg').addEventListener('input',ev=>{ b.gain=+ev.target.value; el.querySelectorAll('.row b')[1].textContent=(b.gain>=0?'+':'')+b.gain.toFixed(1); pushCoeffs(); });
+    el.querySelector('.rq').addEventListener('input',ev=>{ b.Q=+ev.target.value; el.querySelectorAll('.row b')[2].textContent=b.Q.toFixed(2); pushCoeffs(); });
+    wrap.appendChild(el);
+  });
+}
+function fmtHz(f){ return f>=1000 ? (f/1000).toFixed(f<10000?2:1)+'k' : Math.round(f)+''; }
+function refreshStrips(){
+  document.querySelectorAll('#bandStrips .band').forEach(el=>{
+    const i=+el.dataset.i, b=bands[i];
+    el.querySelector('.rf').value=Math.log10(b.f);
+    el.querySelector('.rg').value=b.gain;
+    el.querySelector('.rq').value=b.Q;
+    const bs=el.querySelectorAll('.row b');
+    bs[0].textContent=fmtHz(b.f); bs[1].textContent=(b.gain>=0?'+':'')+b.gain.toFixed(1); bs[2].textContent=b.Q.toFixed(2);
+  });
+}
+buildStrips();
+
+/* =====================================================================
+   Main EQ display — spectrum + summed curve + draggable nodes
+   ===================================================================== */
+const FMIN=20, FMAX=20000, DBMAX=24, DBMIN=-24;
+const eqCanvas=document.getElementById('eqCanvas'), ex=eqCanvas.getContext('2d');
+let dpr=Math.min(window.devicePixelRatio||1,2);
+function fitCanvas(cv){ const w=cv.clientWidth; cv.width=w*dpr; cv.height=cv.height?cv.height:cv.height; }
+function sizeCanvas(cv,cssH){ dpr=Math.min(window.devicePixelRatio||1,2); cv.width=cv.clientWidth*dpr; cv.height=cssH*dpr; }
+function x2f(px,W){ return FMIN*Math.pow(FMAX/FMIN, px/W); }
+function f2x(f,W){ return W*Math.log(f/FMIN)/Math.log(FMAX/FMIN); }
+function db2y(db,H){ return H*(1-(db-DBMIN)/(DBMAX-DBMIN)); }
+function y2db(py,H){ return DBMIN+(1-py/H)*(DBMAX-DBMIN); }
+
+function drawEQ(){
+  const W=eqCanvas.width, H=eqCanvas.height;
+  ex.clearRect(0,0,W,H);
+  ex.fillStyle='#06070a'; ex.fillRect(0,0,W,H);
+  // --- grid ---
+  ex.strokeStyle='rgba(255,255,255,0.05)'; ex.fillStyle='#5a5d6a';
+  ex.font=(10*dpr)+'px monospace'; ex.textBaseline='bottom';
+  const fl=[20,50,100,200,500,1000,2000,5000,10000,20000];
+  fl.forEach(f=>{ const px=f2x(f,W); ex.beginPath(); ex.moveTo(px,0); ex.lineTo(px,H); ex.stroke();
+    ex.fillText(f>=1000?(f/1000)+'k':f, px+2*dpr, H-2*dpr); });
+  [-18,-12,-6,0,6,12,18].forEach(db=>{ const py=db2y(db,H);
+    ex.strokeStyle=db===0?'rgba(255,255,255,0.16)':'rgba(255,255,255,0.05)';
+    ex.beginPath(); ex.moveTo(0,py); ex.lineTo(W,py); ex.stroke();
+    ex.fillStyle='#5a5d6a'; ex.textBaseline='middle'; ex.fillText((db>0?'+':'')+db, 2*dpr, py); });
+  ex.textBaseline='bottom';
+
+  // --- live spectrum behind ---
+  if(SHOW_SPEC && analyser){
+    const bins=analyser.frequencyBinCount, data=new Float32Array(bins);
+    analyser.getFloatFrequencyData(data);
+    ex.beginPath(); ex.moveTo(0,H);
+    const nyq=sampleRate/2;
+    for(let i=1;i<bins;i++){
+      const f=i*nyq/bins; if(f<FMIN||f>FMAX) continue;
+      const px=f2x(f,W);
+      const db=data[i]; // roughly -100..0
+      const py=H*(1-(db+100)/95); // map -100..-5
+      ex.lineTo(px, Math.max(0,Math.min(H,py)));
+    }
+    ex.lineTo(W,H); ex.closePath();
+    const g=ex.createLinearGradient(0,0,0,H);
+    g.addColorStop(0,'rgba(92,232,154,0.28)'); g.addColorStop(1,'rgba(92,232,154,0.02)');
+    ex.fillStyle=g; ex.fill();
+  }
+
+  // --- individual band curves ---
+  const NPTS=Math.max(200, Math.floor(W/dpr));
+  if(SHOW_BANDS){
+    bands.forEach((b,i)=>{
+      if(!b.on) return;
+      const c=biquadCoeffs(b.type,b.f,hasGain(b.type)?b.gain:0,b.Q,sampleRate);
+      ex.beginPath(); ex.strokeStyle=COLORS[i]; ex.globalAlpha=0.45; ex.lineWidth=1*dpr;
+      for(let p=0;p<=NPTS;p++){ const px=p/NPTS*W; const f=x2f(px,W); const w=2*Math.PI*f/sampleRate;
+        const y=db2y(Math.max(DBMIN,Math.min(DBMAX,magDb(c,w))),H); if(p===0)ex.moveTo(px,y); else ex.lineTo(px,y); }
+      ex.stroke(); ex.globalAlpha=1;
+    });
+  }
+
+  // --- summed response ---
+  const stages=computeStages();
+  ex.beginPath(); ex.lineWidth=2.2*dpr; ex.strokeStyle='#5ce89a';
+  const ys=[];
+  for(let p=0;p<=NPTS;p++){
+    const px=p/NPTS*W; const f=x2f(px,W); const w=2*Math.PI*f/sampleRate;
+    let db=0; for(let s=0;s<stages.length;s++) db+=magDb(stages[s],w);
+    db=Math.max(DBMIN,Math.min(DBMAX,db)); const y=db2y(db,H); ys.push(y);
+    if(p===0)ex.moveTo(px,y); else ex.lineTo(px,y);
+  }
+  ex.stroke();
+  // fill under curve toward 0 dB
+  ex.lineTo(W,db2y(0,H)); ex.lineTo(0,db2y(0,H)); ex.closePath();
+  ex.fillStyle='rgba(92,232,154,0.07)'; ex.fill();
+
+  // --- band nodes ---
+  bands.forEach((b,i)=>{
+    const px=f2x(b.f,W);
+    let py;
+    if(hasGain(b.type)) py=db2y(Math.max(DBMIN,Math.min(DBMAX,b.gain)),H);
+    else { const c=biquadCoeffs(b.type,b.f,0,b.Q,sampleRate); py=db2y(Math.max(DBMIN,Math.min(DBMAX,magDb(c,2*Math.PI*b.f/sampleRate))),H); }
+    b._px=px; b._py=py;
+    ex.beginPath(); ex.arc(px,py,(dragging===i?9:7)*dpr,0,2*Math.PI);
+    ex.fillStyle=b.on?COLORS[i]:'#3a3d4a';
+    ex.globalAlpha=b.on?1:0.5; ex.fill(); ex.globalAlpha=1;
+    ex.lineWidth=1.5*dpr; ex.strokeStyle='#06070a'; ex.stroke();
+    ex.fillStyle='#06070a'; ex.font='bold '+(9*dpr)+'px monospace';
+    ex.textAlign='center'; ex.textBaseline='middle'; ex.fillText(i+1,px,py);
+    ex.textAlign='left'; ex.textBaseline='bottom';
+  });
+}
+
+/* ---- pointer interaction on the main display ---- */
+let dragging=-1, dragMode=null;
+function nodeAt(mx,my){
+  for(let i=0;i<bands.length;i++){ const dx=mx-bands[i]._px, dy=my-bands[i]._py;
+    if(dx*dx+dy*dy < (12*dpr)*(12*dpr)) return i; }
+  return -1;
+}
+function canvasPos(e){
+  const r=eqCanvas.getBoundingClientRect();
+  const cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
+  const cy=(e.touches?e.touches[0].clientY:e.clientY)-r.top;
+  return {x:cx*dpr, y:cy*dpr, W:eqCanvas.width, H:eqCanvas.height};
+}
+function pointerDown(e){
+  const p=canvasPos(e); const i=nodeAt(p.x,p.y);
+  if(i>=0){ dragging=i; e.preventDefault(); }
+}
+function pointerMove(e){
+  if(dragging<0) return; e.preventDefault();
+  const p=canvasPos(e); const b=bands[dragging];
+  b.f=Math.max(FMIN,Math.min(FMAX,x2f(Math.max(0,Math.min(p.W,p.x)),p.W)));
+  if(hasGain(b.type)){ b.gain=Math.max(DBMIN,Math.min(DBMAX,y2db(p.y,p.H))); }
+  else { // vertical drag → Q (log)
+    const frac=Math.max(0,Math.min(1,p.y/p.H));
+    b.Q=Math.pow(10, (1-frac)*(Math.log10(12)-Math.log10(0.2))+Math.log10(0.2));
+  }
+  refreshStrips(); pushCoeffs();
+}
+function pointerUp(){ dragging=-1; }
+eqCanvas.addEventListener('mousedown',pointerDown);
+addEventListener('mousemove',pointerMove);
+addEventListener('mouseup',pointerUp);
+eqCanvas.addEventListener('touchstart',pointerDown,{passive:false});
+eqCanvas.addEventListener('touchmove',pointerMove,{passive:false});
+addEventListener('touchend',pointerUp);
+eqCanvas.addEventListener('wheel',(e)=>{
+  const p=canvasPos(e); const i=nodeAt(p.x,p.y); if(i<0) return; e.preventDefault();
+  const b=bands[i]; b.Q=Math.max(0.1,Math.min(12, b.Q*(e.deltaY<0?1.12:0.89)));
+  refreshStrips(); pushCoeffs();
+},{passive:false});
+eqCanvas.addEventListener('dblclick',(e)=>{
+  const p=canvasPos(e); const i=nodeAt(p.x,p.y); if(i<0) return;
+  bands[i].gain=0; bands[i].Q=hasGain(bands[i].type)?1.0:0.707; refreshStrips(); pushCoeffs();
+});
+
+/* =====================================================================
+   Phase view
+   ===================================================================== */
+const phCanvas=document.getElementById('phaseCanvas'), phx=phCanvas.getContext('2d');
+function drawPhase(){
+  const W=phCanvas.width,H=phCanvas.height; phx.clearRect(0,0,W,H);
+  phx.fillStyle='#0d0e14'; phx.fillRect(0,0,W,H);
+  phx.strokeStyle='rgba(255,255,255,0.05)'; phx.fillStyle='#5a5d6a'; phx.font=(9*dpr)+'px monospace';
+  [20,100,1000,10000].forEach(f=>{ const px=f2x(f,W); phx.beginPath(); phx.moveTo(px,0); phx.lineTo(px,H); phx.stroke();
+    phx.textBaseline='bottom'; phx.fillText(f>=1000?(f/1000)+'k':f,px+2*dpr,H-2*dpr); });
+  [-180,-90,0,90,180].forEach(d=>{ const py=H*(1-(d+180)/360); phx.strokeStyle=d===0?'rgba(255,255,255,0.14)':'rgba(255,255,255,0.05)';
+    phx.beginPath(); phx.moveTo(0,py); phx.lineTo(W,py); phx.stroke(); phx.fillStyle='#5a5d6a'; phx.textBaseline='middle'; phx.fillText(d+'°',2*dpr,py); });
+  const stages=computeStages(); const NP=Math.max(200,Math.floor(W/dpr));
+  phx.beginPath(); phx.strokeStyle='#4a9de8'; phx.lineWidth=2*dpr;
+  for(let p=0;p<=NP;p++){ const px=p/NP*W; const f=x2f(px,W); const w=2*Math.PI*f/sampleRate;
+    let re=1,im=0;
+    for(let s=0;s<stages.length;s++){ const h=evalBiquad(stages[s],w); const nr=re*h.re-im*h.im, ni=re*h.im+im*h.re; re=nr; im=ni; }
+    let ang=Math.atan2(im,re)*180/Math.PI; const py=H*(1-(ang+180)/360);
+    if(p===0)phx.moveTo(px,py); else phx.lineTo(px,py); }
+  phx.stroke();
+}
+
+/* =====================================================================
+   Single biquad explorer
+   ===================================================================== */
+const oneCanvas=document.getElementById('oneCanvas'), ox=oneCanvas.getContext('2d');
+const oneEls={type:document.getElementById('oneType'),f:document.getElementById('oneFreq'),g:document.getElementById('oneGain'),q:document.getElementById('oneQ'),
+  fV:document.getElementById('oneFreqV'),gV:document.getElementById('oneGainV'),qV:document.getElementById('oneQV')};
+function drawOne(){
+  const W=oneCanvas.width,H=oneCanvas.height; ox.clearRect(0,0,W,H);
+  ox.fillStyle='#0d0e14'; ox.fillRect(0,0,W,H);
+  const fs=48000;
+  ox.strokeStyle='rgba(255,255,255,0.05)'; ox.fillStyle='#5a5d6a'; ox.font=(9*dpr)+'px monospace';
+  [20,100,1000,10000].forEach(f=>{ const px=f2x(f,W); ox.beginPath(); ox.moveTo(px,0); ox.lineTo(px,H); ox.stroke();
+    ox.textBaseline='bottom'; ox.fillText(f>=1000?(f/1000)+'k':f,px+2*dpr,H-2*dpr); });
+  [-18,-12,-6,0,6,12,18].forEach(db=>{ const py=db2y(db,H); ox.strokeStyle=db===0?'rgba(255,255,255,0.14)':'rgba(255,255,255,0.05)';
+    ox.beginPath(); ox.moveTo(0,py); ox.lineTo(W,py); ox.stroke(); ox.fillStyle='#5a5d6a'; ox.textBaseline='middle'; ox.fillText((db>0?'+':'')+db,2*dpr,py); });
+  const type=oneEls.type.value, f0=Math.pow(10,+oneEls.f.value), g=+oneEls.g.value, Q=+oneEls.q.value;
+  oneEls.fV.textContent=fmtHz(f0)+' Hz'; oneEls.gV.textContent=(g>=0?'+':'')+g.toFixed(1)+' dB'; oneEls.qV.textContent=Q.toFixed(2);
+  oneEls.g.parentElement.style.opacity = hasGain(type)?1:0.4;
+  const c=biquadCoeffs(type,f0,hasGain(type)?g:0,Q,fs);
+  const NP=Math.max(200,Math.floor(W/dpr));
+  ox.beginPath(); ox.strokeStyle='#5ce89a'; ox.lineWidth=2.2*dpr;
+  for(let p=0;p<=NP;p++){ const px=p/NP*W; const f=x2f(px,W); const w=2*Math.PI*f/fs;
+    const y=db2y(Math.max(DBMIN,Math.min(DBMAX,magDb(c,w))),H); if(p===0)ox.moveTo(px,y); else ox.lineTo(px,y); }
+  ox.stroke();
+}
+['input','change'].forEach(ev=>['type','f','g','q'].forEach(k=>oneEls[k].addEventListener(ev,drawOne)));
+
+/* =====================================================================
+   Knobs (Output, Mix) — canvas, drag/touch/wheel/dblclick
+   ===================================================================== */
+function makeKnob(canvas,opts){
+  const cx=canvas.getContext('2d'); const R=canvas.width;
+  let value=opts.value;
+  function draw(){
+    cx.clearRect(0,0,R,R); const cxp=R/2, cyp=R/2, rad=R*0.36;
+    const frac=(value-opts.min)/(opts.max-opts.min);
+    const a0=Math.PI*0.75, a1=Math.PI*2.25, a=a0+frac*(a1-a0);
+    cx.strokeStyle='#2a2d3a'; cx.lineWidth=R*0.09; cx.beginPath(); cx.arc(cxp,cyp,rad,a0,a1); cx.stroke();
+    cx.strokeStyle='#5ce89a'; cx.beginPath(); cx.arc(cxp,cyp,rad,a0,a); cx.stroke();
+    cx.strokeStyle='#d4d6e0'; cx.lineWidth=R*0.05; cx.beginPath(); cx.moveTo(cxp,cyp); cx.lineTo(cxp+Math.cos(a)*rad,cyp+Math.sin(a)*rad); cx.stroke();
+  }
+  function set(v){ value=Math.max(opts.min,Math.min(opts.max,v)); draw(); opts.onChange(value); }
+  let dragY=0,dragV=0,drag=false;
+  const start=e=>{ drag=true; dragY=(e.touches?e.touches[0].clientY:e.clientY); dragV=value; e.preventDefault(); };
+  const move=e=>{ if(!drag)return; const y=(e.touches?e.touches[0].clientY:e.clientY);
+    set(dragV+(dragY-y)/120*(opts.max-opts.min)); e.preventDefault(); };
+  const end=()=>drag=false;
+  canvas.addEventListener('mousedown',start); addEventListener('mousemove',move); addEventListener('mouseup',end);
+  canvas.addEventListener('touchstart',start,{passive:false}); canvas.addEventListener('touchmove',move,{passive:false}); addEventListener('touchend',end);
+  canvas.addEventListener('wheel',e=>{ set(value+(e.deltaY<0?1:-1)*(opts.max-opts.min)*0.03); e.preventDefault(); },{passive:false});
+  canvas.addEventListener('dblclick',()=>set(opts.def));
+  draw(); return {set,get:()=>value};
+}
+const knobOut=makeKnob(document.getElementById('knobOut'),{min:-24,max:24,value:0,def:0,onChange:v=>{
+  outputDb=v; document.getElementById('knobOutVal').textContent=(v>=0?'+':'')+v.toFixed(1)+' dB';
+  if(outGain) outGain.gain.value=Math.pow(10,v/20);
+}});
+const knobMix=makeKnob(document.getElementById('knobMix'),{min:0,max:1,value:1,def:1,onChange:v=>{
+  document.getElementById('knobMixVal').textContent=Math.round(v*100)+'%'; setMix(v);
+}});
+
+/* ---- output meter + clip LED ---- */
+const meterEl=document.getElementById('meter'), clipLed=document.getElementById('clipLed');
+const meterFill=document.createElement('div');
+meterFill.style.cssText='position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(0deg,#5ce89a,#e8d44a);height:0%';
+meterEl.appendChild(meterFill);
+let td=null;
+function meterTick(){
+  if(analyser){
+    if(!td) td=new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(td);
+    let peak=0; for(let i=0;i<td.length;i++){ const a=Math.abs(td[i]); if(a>peak)peak=a; }
+    meterFill.style.height=Math.min(100,peak*100)+'%';
+    clipLed.classList.toggle('on', peak>0.99);
+  }
+}
+
+/* =====================================================================
+   Master render loop
+   ===================================================================== */
+function resizeAll(){
+  sizeCanvas(eqCanvas,340); sizeCanvas(phCanvas,180); sizeCanvas(oneCanvas,200);
+  drawOne();
+}
+addEventListener('resize',resizeAll);
+resizeAll();
+(function loop(){ drawEQ(); drawPhase(); meterTick(); requestAnimationFrame(loop); })();
+drawOne();
+
+/* =====================================================================
+   Hero canvas — a slowly morphing EQ curve over faint spectrum bars
+   ===================================================================== */
+(function(){
+  const c=document.getElementById('hero'),x=c.getContext('2d');
+  function fit(){ c.width=c.clientWidth; c.height=c.clientHeight; } addEventListener('resize',fit); fit();
+  const peaks=[{f:120,g:6,q:1},{f:600,g:-5,q:1.4},{f:2500,g:7,q:1.1},{f:8000,g:4,q:0.9}];
+  let t=0;
+  function mag(f){ let db=0; for(const p of peaks){ const A=Math.pow(10,p.g/40); const w0=2*Math.PI*p.f/44100;
+      const c1=biquadCoeffs('peaking',p.f,p.g,p.q,44100); db+=magDb(c1,2*Math.PI*f/44100);} return db; }
+  (function draw(){
+    t+=0.008; x.clearRect(0,0,c.width,c.height);
+    const W=c.width,H=c.height;
+    // animate peak gains
+    peaks.forEach((p,i)=>p.g=6*Math.sin(t*(0.5+i*0.17)+i));
+    // faint bars
+    x.fillStyle='rgba(92,232,154,0.10)';
+    for(let i=0;i<60;i++){ const bx=i/60*W; const f=20*Math.pow(1000,i/60);
+      const h=(mag(f)+24)/48*H*0.6*Math.abs(Math.sin(t+i*0.3)); x.fillRect(bx,H-h,W/60*0.6,h); }
+    // curve
+    x.beginPath(); x.strokeStyle='#5ce89a'; x.lineWidth=2;
+    for(let px=0;px<=W;px+=4){ const f=20*Math.pow(1000,px/W); const db=mag(f);
+      const y=H*0.5 - db/48*H*0.7; if(px===0)x.moveTo(px,y); else x.lineTo(px,y); }
+    x.stroke();
+    requestAnimationFrame(draw);
+  })();
+})();
+
+/* ---- TOC active-section highlight ---- */
+const secs=[...document.querySelectorAll('section')], links=[...document.querySelectorAll('#toc a')];
+addEventListener('scroll',()=>{ let cur=secs[0].id;
+  for(const s of secs){ if(scrollY>=s.offsetTop-120) cur=s.id; }
+  links.forEach(a=>a.classList.toggle('active',a.getAttribute('href')==='#'+cur));
+});
+</script>
+</body>
+</html>
